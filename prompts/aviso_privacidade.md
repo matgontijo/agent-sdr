@@ -1,0 +1,1 @@
+Aviso de privacidade: suas mensagens e dados de contato são usados só para o atendimento e agendamento na Clínica Lumya, conforme a LGPD. Para falar com a equipe ou pedir a exclusão dos seus dados, é só pedir aqui.
