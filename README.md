@@ -92,6 +92,11 @@ Copie `.env.example` para `.env`. Sem valores = modo mock.
   `POST /contatos/{telefone}/reativar` devolve para o bot.
 - Áudio recebido é transcrito (mock) e só então gera resposta em voz.
 - Primeira mensagem do contato recebe o aviso de privacidade (LGPD).
+- Humanização: persona Júlia (recepcionista), chama pelo nome do
+  perfil do WhatsApp, mostra "digitando..." com espera proporcional
+  ao tamanho da resposta e quebra texto longo em até 3 mensagens
+  curtas. Ajuste pelas variáveis `HUMANIZAR_*` do `.env`
+  (`HUMANIZAR_ESPERA=0` desliga a espera).
 
 ## TODO (conectar depois, nesta ordem)
 

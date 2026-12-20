@@ -24,6 +24,7 @@ def _conn() -> sqlite3.Connection:
         );
         CREATE TABLE IF NOT EXISTS contatos (
             telefone TEXT PRIMARY KEY,
+            nome TEXT NOT NULL DEFAULT '',
             modo TEXT NOT NULL DEFAULT 'bot',
             criado_em TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
             atualizado_em TIMESTAMP DEFAULT CURRENT_TIMESTAMP
@@ -34,6 +35,11 @@ def _conn() -> sqlite3.Connection:
         );
         """
     )
+    # Migração: bancos antigos não têm a coluna nome.
+    colunas = [l[1] for l in conn.execute("PRAGMA table_info(contatos)")]
+    if "nome" not in colunas:
+        conn.execute(
+            "ALTER TABLE contatos ADD COLUMN nome TEXT NOT NULL DEFAULT ''")
     return conn
 
 
@@ -91,16 +97,40 @@ def definir_modo(telefone: str, modo: str) -> None:
         )
 
 
+def guardar_nome(telefone: str, nome: str) -> None:
+    """Guarda o nome do perfil do WhatsApp, sem apagar um já salvo."""
+    nome = (nome or "").strip()
+    if not nome:
+        return
+    garantir_contato(telefone)
+    with _conn() as conn:
+        conn.execute(
+            "UPDATE contatos SET nome = ?, "
+            "atualizado_em = CURRENT_TIMESTAMP WHERE telefone = ?",
+            (nome, telefone),
+        )
+
+
+def nome_contato(telefone: str) -> str:
+    garantir_contato(telefone)
+    with _conn() as conn:
+        row = conn.execute(
+            "SELECT nome FROM contatos WHERE telefone = ?", (telefone,)
+        ).fetchone()
+    return row["nome"] if row else ""
+
+
 def listar_contatos(modo: str | None = None) -> list[dict]:
     with _conn() as conn:
         if modo:
             linhas = conn.execute(
-                "SELECT telefone, modo FROM contatos WHERE modo = ? ORDER BY telefone",
+                "SELECT telefone, nome, modo FROM contatos "
+                "WHERE modo = ? ORDER BY telefone",
                 (modo,),
             ).fetchall()
         else:
             linhas = conn.execute(
-                "SELECT telefone, modo FROM contatos ORDER BY telefone"
+                "SELECT telefone, nome, modo FROM contatos ORDER BY telefone"
             ).fetchall()
     return [dict(l) for l in linhas]
 

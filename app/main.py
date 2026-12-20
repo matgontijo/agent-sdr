@@ -62,17 +62,21 @@ def verificar_webhook(
 
 
 async def _processar(telefone: str, texto: str, tipo: str = "text",
-                     enviar: bool = True) -> str | None:
+                     enviar: bool = True, nome: str = "",
+                     mensagem_id: str = "") -> str | None:
     """Processa uma mensagem. Devolve a resposta, ou None se não responde."""
     primeira = not conversa.ja_conversou(telefone)
     conversa.garantir_contato(telefone)
+    if nome:
+        conversa.guardar_nome(telefone, nome)
     conversa.registrar(telefone, "usuario", texto)
 
     if conversa.modo_contato(telefone) == "humano":
         return None  # grava a mensagem e não responde
 
     historico = conversa.historico(telefone)
-    resposta = await llm.responder(historico, telefone)
+    resposta = await llm.responder(
+        historico, telefone, nome=nome or conversa.nome_contato(telefone))
     if primeira:
         aviso = _aviso_privacidade()
         if aviso:
@@ -84,7 +88,8 @@ async def _processar(telefone: str, texto: str, tipo: str = "text",
 
     if enviar:
         try:
-            await whatsapp.enviar_texto(telefone, resposta)
+            await whatsapp.enviar_resposta_humanizada(
+                telefone, resposta, mensagem_id)
         except Exception:
             logger.exception("falha ao enviar resposta para %s", telefone)
     return resposta
@@ -95,6 +100,12 @@ async def _processar_payload(payload: dict) -> None:
     for entry in payload.get("entry", []) or []:
         for change in entry.get("changes", []) or []:
             valor = change.get("value", {}) or {}
+            # Nome do perfil do WhatsApp, por telefone (wa_id).
+            nomes = {}
+            for contato in valor.get("contacts", []) or []:
+                perfil = (contato.get("profile") or {}).get("name", "")
+                if contato.get("wa_id") and perfil:
+                    nomes[contato["wa_id"]] = perfil
             # payloads de status (entrega/leitura) não têm "messages": ignora
             for mensagem in valor.get("messages", []) or []:
                 mensagem_id = mensagem.get("id", "")
@@ -109,7 +120,9 @@ async def _processar_payload(payload: dict) -> None:
                     texto = (mensagem.get("text") or {}).get("body", "")
                 if not texto or not texto.strip():
                     continue
-                await _processar(telefone, texto, tipo)
+                await _processar(telefone, texto, tipo,
+                                 nome=nomes.get(telefone, ""),
+                                 mensagem_id=mensagem_id)
 
 
 def _assinatura_valida(corpo: bytes, assinatura: str) -> bool:

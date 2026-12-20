@@ -18,7 +18,7 @@ from app import crm
 PERSONA_PATH = Path(__file__).resolve().parent.parent / "prompts" / "lumya.md"
 
 RESPOSTA_MOCK = (
-    "Olá! Sou a assistente virtual da Clínica Lumya. "
+    "Oi! Sou a Júlia, da Clínica Lumya. "
     "(modo de teste, sem IA conectada) "
     "Me conta: qual é o seu objetivo principal hoje?"
 )
@@ -155,7 +155,7 @@ def _executar_ferramenta(nome: str, args: dict, telefone: str):
     return {"erro": f"ferramenta desconhecida: {nome}"}
 
 
-def _responder_mock(historico: list[dict]) -> str:
+def _responder_mock(historico: list[dict], nome: str = "") -> str:
     ultimo = ""
     for m in reversed(historico):
         if m["papel"] == "usuario":
@@ -173,19 +173,34 @@ def _responder_mock(historico: list[dict]) -> str:
             f"Tenho estes horários livres para avaliação:\n{lista}\n"
             "Qual funciona melhor para você?"
         )
+    primeiro_nome = (nome or "").strip().split(" ")[0]
+    if primeiro_nome:
+        return (
+            f"Oi, {primeiro_nome}! Sou a Júlia, da Clínica Lumya. "
+            "(modo de teste, sem IA conectada) "
+            "Me conta: qual é o seu objetivo principal hoje?"
+        )
     return RESPOSTA_MOCK
 
 
-async def responder(historico: list[dict], telefone: str = "") -> str:
+async def responder(historico: list[dict], telefone: str = "",
+                    nome: str = "") -> str:
     """Recebe o histórico [{papel, texto}] e devolve a resposta do agente."""
     chave = os.getenv("MODEL_API_KEY", "").strip()
     if not chave:
-        return _responder_mock(historico)
+        return _responder_mock(historico, nome)
 
     # --- Caminho real (só executa com chave configurada) ---
     import httpx
 
-    mensagens = [{"role": "system", "content": _persona()}]
+    sistema = _persona()
+    if nome.strip():
+        sistema += (
+            f"\n\n## Pessoa atendida\nO nome dela no WhatsApp é "
+            f"{nome.strip()}. Chame pelo primeiro nome de vez em quando, "
+            "de forma natural, sem repetir em toda mensagem."
+        )
+    mensagens = [{"role": "system", "content": sistema}]
     for m in historico:
         role = "user" if m["papel"] == "usuario" else "assistant"
         mensagens.append({"role": role, "content": m["texto"]})

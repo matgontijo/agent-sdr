@@ -82,7 +82,10 @@ def test_erro_de_envio_nao_quebra_webhook(cliente, monkeypatch):
         telefone="5561988888888", texto="Oi", mensagem_id="wamid.erro1"))
 
     assert r.status_code == 200
-    assert len(chamadas) == 1
+    # 1x "digitando" (falha ignorada) + 1x envio do texto (falha logada)
+    assert len(chamadas) == 2
+    assert chamadas[0]["json"].get("typing_indicator") == {"type": "text"}
+    assert chamadas[1]["json"].get("type") == "text"
     historico = conversa.historico("5561988888888")
     assert [m["papel"] for m in historico] == ["usuario", "assistente"]
 
